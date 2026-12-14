@@ -1,0 +1,5 @@
+Plus Jakarta Sans — Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans)
+Kalam — Copyright (c) 2014 Indian Type Foundry (info@indiantypefoundry.com)
+
+Both fonts are licensed under the SIL Open Font License, Version 1.1.
+Full licence text: https://openfontlicense.org/open-font-license-official-text/

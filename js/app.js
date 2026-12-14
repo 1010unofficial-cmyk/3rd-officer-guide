@@ -15,7 +15,7 @@
   // ---------- State ----------
   const defaults = () => ({
     ship: { name: '', imo: '', callsign: '', mmsi: '', flag: 'Liberia', type: 'bulk', areas: 'A1+A2+A3' },
-    theme: 'light', checks: {}, history: {}, maint: {}, expiry: [], notes: [], coast: [],
+    theme: 'dark', checks: {}, history: {}, maint: {}, expiry: [], notes: [], coast: [],
     bond: { items: [
       { id: 'beer', name: 'Beer (can 330 ml)', unit: 'can', stock: 0, price: 0 },
       { id: 'soft', name: 'Soft drinks (can)', unit: 'can', stock: 0, price: 0 },
@@ -24,7 +24,8 @@
   });
   let S;
   try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = defaults(); }
-  const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save: phone storage is full'); } };
+  if (!S.ui3) { if (S.theme === 'light') S.theme = 'dark'; S.ui3 = true; save(); }
 
   // ---------- UI helpers ----------
   const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200); };
@@ -35,11 +36,13 @@
 
   function applyTheme() {
     document.documentElement.dataset.theme = S.theme;
-    const next = { light: 'moon', dark: 'eye', night: 'sun' }[S.theme];
+    if (!['light', 'dark', 'night'].includes(S.theme)) S.theme = 'dark';
+    const next = { dark: 'eye', night: 'sun', light: 'moon' }[S.theme];
     $('#themeBtn').innerHTML = icon(next);
-    $('#themeBtn').title = { light: 'Dark mode', dark: 'Night (red) mode', night: 'Light mode' }[S.theme];
+    $('#themeBtn').title = $('#themeBtn').ariaLabel = { dark: 'Switch to night (red) mode', night: 'Switch to light mode', light: 'Switch to dark mode' }[S.theme];
+    const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = { dark: '#070c18', night: '#000000', light: '#f2f4fb' }[S.theme];
   }
-  $('#themeBtn').onclick = () => { S.theme = { light: 'dark', dark: 'night', night: 'light' }[S.theme]; save(); applyTheme(); toast({ light: 'Light mode', dark: 'Dark mode', night: 'Night mode (bridge)' }[S.theme]); };
+  $('#themeBtn').onclick = () => { S.theme = { dark: 'night', night: 'light', light: 'dark' }[S.theme] || 'dark'; save(); applyTheme(); toast({ light: 'Light mode', dark: 'Dark mode', night: 'Night mode (bridge)' }[S.theme]); };
   $('#backBtn').innerHTML = icon('back');
   $('#backBtn').onclick = () => history.length > 1 ? history.back() : (location.hash = '#/');
 
@@ -85,36 +88,48 @@
 
   function viewHome() {
     setHeader("Third Officer's Guide", false); setTab('home');
-    const due = MAINT_TASKS.map(t => ({ t, st: taskStatus(t) })).filter(x => x.st.state === 'over' || x.st.state === 'soon').sort((a, b) => a.st.days - b.st.days);
-    const notRec = MAINT_TASKS.filter(t => taskStatus(t).state === 'none').length;
+    const all = MAINT_TASKS.map(t => ({ t, st: taskStatus(t) }));
+    const due = all.filter(x => x.st.state === 'over' || x.st.state === 'soon').sort((a, b) => a.st.days - b.st.days);
+    const cnt = { over: 0, soon: 0, ok: 0, none: 0 }; all.forEach(x => cnt[x.st.state]++);
+    const recorded = all.length - cnt.none;
+    const pct = recorded ? Math.round(cnt.ok / recorded * 100) : 0;
     const exp = S.expiry.map(e => ({ e, st: expiryStatus(e) })).filter(x => x.st.state !== 'ok').sort((a, b) => a.st.days - b.st.days);
-    const ship = S.ship.name ? `<b>MV ${esc(S.ship.name)}</b> · ${esc(S.ship.flag)} flag · ${esc(shipTypeLabel(S.ship.type))}` : `<a href="#/settings">Set up your ship profile →</a>`;
+    const ship = S.ship.name ? `MV ${esc(S.ship.name)}` : `Welcome aboard`;
+    const sub = S.ship.name ? `${esc(S.ship.flag)} flag · ${esc(shipTypeLabel(S.ship.type))}` : `<a href="#/settings">Set up your ship profile →</a>`;
     const hr = new Date().getHours();
-    const greet = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+    const greet = hr < 5 ? 'Good night' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+    const qa = (href, ic, label, c, c2) => `<a href="${href}" class="qa" style="--c:${c};--c2:${c2}"><span class="qa-ico">${icon(ic)}</span><span>${label}</span></a>`;
     return `
     <section class="hero">
-      <div class="hero-text"><div class="muted small">${greet}, Third Officer</div><div class="hero-ship">${ship}</div>
-      <div class="small muted">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div></div>
+      <div class="hero-row">
+        <div class="hero-text"><div class="hero-greet">${greet}, Third Officer ⚓</div><div class="hero-ship">${ship}</div><div class="hero-sub">${sub}</div>
+        <div class="hero-sub">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div></div>
+        <div class="ring" style="--p:${pct}" role="img" aria-label="${pct}% of recorded routines up to date"><b>${recorded ? pct + '%' : '—'}<small>UP TO DATE</small></b></div>
+      </div>
+      <div class="hero-stats">
+        <a class="hs" href="#/maintenance"><i style="background:#ff6b81"></i>${cnt.over} overdue</a>
+        <a class="hs" href="#/maintenance"><i style="background:#ffc15e"></i>${cnt.soon} due soon</a>
+        <a class="hs" href="#/maintenance"><i style="background:#3ee0a1"></i>${cnt.ok} on track</a>
+        ${cnt.none ? `<a class="hs" href="#/maintenance"><i style="background:#cbd5e1"></i>${cnt.none} not recorded</a>` : ''}
+      </div>
+    </section>
+    <section class="quick">
+      ${qa('#/t/nav-takeover', 'compass', 'Take over watch', '#3b82f6', '#22d3ee')}
+      ${qa('#/t/nav-handover', 'send', 'Hand over watch', '#06b6d4', '#14b8a6')}
+      ${qa('#/t/olb-generator', 'book', 'Log entry', '#0ea5e9', '#6366f1')}
+      ${qa('#/t/drill-report', 'bell', 'Drill report', '#eab308', '#f97316')}
+      ${qa('#/t/port-generator', 'anchor', 'Crew list', '#8b5cf6', '#ec4899')}
+      ${qa('#/bond?tab=issue', 'bottle', 'Issue beer', '#d97706', '#facc15')}
     </section>
     <section class="card">
       <div class="card-head"><h2>${icon('clock')} Due &amp; overdue</h2><a class="small" href="#/maintenance">Planner →</a></div>
-      ${due.length ? `<ul class="list">${due.slice(0, 6).map(x => `<li><a href="#/maintenance"><span>${esc(x.t.title)}<br><span class="muted small">${esc(x.t.cat)}</span></span>${chip(x.st)}</a></li>`).join('')}</ul>` : `<p class="muted small">Nothing overdue or due this week.</p>`}
+      ${due.length ? `<ul class="list">${due.slice(0, 6).map(x => `<li><a href="#/maintenance"><span>${esc(x.t.title)}<br><span class="muted small">${esc(x.t.cat)}</span></span>${chip(x.st)}</a></li>`).join('')}</ul>` : `<p class="muted small">${recorded ? 'Nothing overdue or due this week. Well done.' : 'Record when you last did each routine in the <a href="#/maintenance">Planner</a> and this card will remind you.'}</p>`}
       ${exp.length ? `<ul class="list">${exp.slice(0, 4).map(x => `<li><a href="#/maintenance?tab=expiry"><span>${esc(x.e.label || x.e.type)}<br><span class="muted small">Expiry</span></span>${chip(x.st)}</a></li>`).join('')}</ul>` : ''}
-      ${notRec ? `<p class="small muted">${notRec} routines not recorded yet. Record the last date done in the <a href="#/maintenance">Planner</a>.</p>` : ''}
-    </section>
-    <section class="quick">
-      <a href="#/t/nav-takeover" class="qa">${icon('compass')}<span>Take over watch</span></a>
-      <a href="#/t/nav-handover" class="qa">${icon('send')}<span>Hand over watch</span></a>
-      <a href="#/bond?tab=issue" class="qa">${icon('bottle')}<span>Issue beer</span></a>
-      <a href="#/t/olb-generator" class="qa">${icon('book')}<span>Log entry</span></a>
-      <a href="#/t/drill-report" class="qa">${icon('bell')}<span>Drill report</span></a>
-      <a href="#/t/port-generator" class="qa">${icon('anchor')}<span>Crew list</span></a>
-      <a href="#/t/paper-monthly" class="qa">${icon('file')}<span>Month admin</span></a>
     </section>
     <h2 class="sect-title">Sections</h2>
     <section class="grid">
-      ${SECTIONS.map(s => `<a class="tile" href="${s.route || '#/s/' + s.id}" style="--c:${s.color}">
-        <span class="tile-ico">${icon(s.icon)}</span><span class="tile-title">${esc(s.title)}</span><span class="tile-desc">${esc(s.desc)}</span></a>`).join('')}
+      ${SECTIONS.map(s => { const n = s.route ? '' : topicsOf(s.id).length; return `<a class="tile" href="${s.route || '#/s/' + s.id}" style="--c:${s.color};--c2:${s.c2 || s.color}">
+        <span class="tile-ico">${icon(s.icon)}</span><span class="tile-title">${esc(s.title)}</span><span class="tile-desc">${esc(s.desc)}</span>${n ? `<span class="tile-count">${n} topics</span>` : ''}</a>`; }).join('')}
     </section>
     <p class="disclaimer">A working aid. Your ship's SMS, PMS, manufacturers' manuals and Liberian flag requirements always take precedence.</p>`;
   }
@@ -123,21 +138,33 @@
     const s = section(sid); if (!s) return viewHome();
     setHeader(s.title, true); setTab('');
     const list = topicsOf(sid);
-    return `<section class="sect-hero" style="--c:${s.color}"><span class="tile-ico big">${icon(s.icon)}</span><div><h1>${esc(s.title)}</h1><p class="muted">${esc(s.desc)}</p></div></section>
-    <ul class="list topics">${list.map((t, i) => {
+    return `<section class="sect-hero" style="--c:${s.color};--c2:${s.c2 || s.color}"><span class="tile-ico big">${icon(s.icon)}</span><div><h1>${esc(s.title)}</h1><p class="muted">${esc(s.desc)}</p></div></section>
+    <ul class="list topics" style="--c:${s.color};--c2:${s.c2 || s.color}">${list.map((t, i) => {
       const cl = checklistProgress(t);
+      const badge = t.custom && t.custom !== 'notes' && t.custom !== 'coastStations' ? '<span class="chip plain">Tool</span>' : t.fill ? '<span class="chip plain">Example</span>' : '';
       return `<li><a href="#/t/${t.id}"><span class="num">${i + 1}</span><span class="grow"><b>${esc(t.title)}</b><br><span class="muted small">${esc(t.summary || '')}</span></span>
-      ${cl ? `<span class="chip ${cl.done ? 'soon' : 'plain'}">${cl.done}/${cl.total}</span>` : icon('chevron', 'dim')}</a></li>`;
+      ${cl ? `<span class="chip ${cl.done ? (cl.done === cl.total ? 'done' : 'soon') : 'plain'}">${cl.done}/${cl.total}</span>` : badge || icon('chevron', 'dim')}</a></li>`;
     }).join('')}</ul>`;
   }
 
   function checklistProgress(t) {
     if (!t.checklists) return null;
     const total = t.checklists.reduce((n, g) => n + g.items.length, 0);
-    const done = Object.values(S.checks[t.id] || {}).filter(Boolean).length;
+    const c = S.checks[t.id] || {};
+    const done = t.checklists.reduce((n, g, gi) => n + g.items.filter((_, ii) => c[gi + '-' + ii]).length, 0);
     return { total, done };
   }
 
+  const hintFor = (t, text) => { const H = window.HINTS && HINTS[t.id]; if (!H) return ''; const low = text.toLowerCase(); const h = H.find(([m]) => low.includes(m.toLowerCase())); return h ? h[1] : ''; };
+  function renderFill(f) {
+    const cell = c => String(c).replace(/\[(\d+)\]/g, '<i class="pin">$1</i>');
+    const rows = f.rows.map(r => `<tr>${r.map(c => typeof c === 'object' && c ? `<td class="${c.cls || ''}" ${c.span ? `colspan="${c.span}"` : ''}>${cell(c.t)}</td>` : `<td>${cell(c)}</td>`).join('')}</tr>`).join('');
+    return `<div class="fill"><div class="fill-title"><span class="tag">Example</span>${esc(f.title)}</div>
+      <div class="paper ${f.narrow ? 'narrow' : ''}">${f.form ? `<div class="paper-head"><span>${esc(f.form)}</span><span>${esc(f.page || '')}</span></div>` : ''}${f.heading ? `<h4>${esc(f.heading)}</h4>` : ''}
+      <table>${f.cols ? `<tr>${f.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr>` : ''}${rows}</table>${f.after ? `<div style="margin-top:.5rem">${cell(f.after)}</div>` : ''}</div>
+      ${f.narrow ? '' : '<div class="swipe-hint">Swipe sideways to see the whole page →</div>'}
+      ${f.pins ? `<ol class="pins">${f.pins.map(p => `<li><span>${p}</span></li>`).join('')}</ol>` : ''}${f.note ? `<div class="fill-note">${f.note}</div>` : ''}</div>`;
+  }
   function viewTopic(tid) {
     const t = topic(tid); if (!t) return viewHome();
     const s = section(t.section);
@@ -145,24 +172,30 @@
     const checks = S.checks[t.id] || {};
     const prog = checklistProgress(t);
     const hist = (S.history[t.id] || []).slice(-5).reverse();
-    let html = `<article class="topic" style="--c:${s.color}">
-      <div class="crumb small"><a href="#/s/${s.id}">${esc(s.title)}</a></div>
+    const jumps = [t.fill ? ['#fillSec', 'How to fill it in'] : null, t.checklists ? ['#clSec', 'Checklist'] : null].filter(Boolean);
+    let html = `<article class="topic" style="--c:${s.color};--c2:${s.c2 || s.color}">
+      <header class="topic-head"><div class="crumb"><a href="#/s/${s.id}">${icon(s.icon)} ${esc(s.title)}</a></div>
       <h1>${esc(t.title)}</h1>${t.summary ? `<p class="lead">${esc(t.summary)}</p>` : ''}
-      ${t.refs ? `<div class="refs">${t.refs.map(r => `<span class="ref">${esc(r)}</span>`).join('')}</div>` : ''}
+      ${t.refs ? `<div class="refs">${t.refs.map(r => `<span class="ref">${esc(r)}</span>`).join('')}</div>` : ''}</header>
+      ${jumps.length && (t.body || t.fill) ? `<nav class="tool-chips">${jumps.map(([h, l]) => `<a href="javascript:void 0" data-jump="${h}">↓ ${l}</a>`).join('')}</nav>` : ''}
       ${t.body ? `<div class="body">${t.body}</div>` : ''}`;
+    if (t.fill) html += `<h2 class="sect-title" id="fillSec">How to fill it in</h2>` + t.fill.map(renderFill).join('');
     if (t.checklists) {
-      html += `<div class="cl-head"><h2>Checklist</h2><span class="small muted" id="clCount">${prog.done}/${prog.total}</span></div>
+      html += `<section class="cl-wrap"><div class="cl-head" id="clSec"><h2>${icon('check')} Checklist</h2><span class="cl-count" id="clCount">${prog.done}/${prog.total}</span></div>
       <div class="progress"><span id="clBar" style="width:${prog.total ? prog.done / prog.total * 100 : 0}%"></span></div>`;
       t.checklists.forEach((g, gi) => {
         html += `<h3 class="cl-group">${esc(g.title)}</h3><ul class="checklist">`;
         g.items.forEach((it, ii) => {
-          const key = it.startsWith('!'); const text = key ? it.slice(1) : it; const k = gi + '-' + ii;
-          html += `<li class="${key ? 'key' : ''}"><label><input type="checkbox" data-k="${k}" ${checks[k] ? 'checked' : ''}><span class="box">${icon('check')}</span><span>${esc(text)}${key ? ' <span class="keytag">KEY</span>' : ''}</span></label></li>`;
+          const key = it.startsWith('!'); let text = key ? it.slice(1) : it; let hint = '';
+          if (text.includes(' || ')) [text, hint] = text.split(' || ');
+          hint = hint || hintFor(t, text);
+          const k = gi + '-' + ii;
+          html += `<li class="${key ? 'key' : ''}"><label><input type="checkbox" data-k="${k}" ${checks[k] ? 'checked' : ''}><span class="box">${icon('check')}</span><span class="cl-text"><span class="cl-main">${esc(text)}${key ? '<span class="keytag">KEY</span>' : ''}</span>${hint ? `<span class="hint">${hint}</span>` : ''}</span></label></li>`;
         });
         html += `</ul>`;
       });
       html += `<textarea id="clNote" placeholder="Remarks / defects found (optional)"></textarea>
-      <div class="row"><button class="btn primary" id="clSave">${icon('check')} Save as completed</button><button class="btn" id="clReset">Clear ticks</button></div>
+      <div class="cl-actions"><button class="btn primary" id="clSave">${icon('check')} Save as completed</button><button class="btn" id="clReset">Clear ticks</button></div></section>
       ${hist.length ? `<h3 class="cl-group">Recent records</h3><ul class="list compact">${hist.map(h => `<li><span>${fmt(h.date)} — ${h.done}/${h.total} items${h.note ? `<br><span class="muted small">${esc(h.note)}</span>` : ''}</span></li>`).join('')}</ul>` : ''}`;
     }
     if (t.psc) html += `<div class="callout warn"><b>Common PSC deficiencies</b><ul>${t.psc.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>`;
@@ -179,11 +212,13 @@
       S.checks[t.id] = S.checks[t.id] || {}; S.checks[t.id][cb.dataset.k] = cb.checked; save();
       const p = checklistProgress(t); $('#clCount').textContent = `${p.done}/${p.total}`; $('#clBar').style.width = (p.done / p.total * 100) + '%';
     });
+    document.querySelectorAll('[data-jump]').forEach(a => a.onclick = () => { const el = $(a.dataset.jump); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     if ($('#clSave')) $('#clSave').onclick = () => {
       const p = checklistProgress(t);
+      if (!p.done && !confirm('No items are ticked. Save an empty record anyway?')) return;
       (S.history[t.id] = S.history[t.id] || []).push({ date: todayISO(), done: p.done, total: p.total, note: $('#clNote').value.trim() });
       // Mark linked planner tasks as done today (only for checklist groups that were ticked).
-      const ticked = new Set(Object.keys(S.checks[t.id] || {}).filter(k => S.checks[t.id][k]).map(k => t.checklists[+k.split('-')[0]].title));
+      const ticked = new Set(Object.keys(S.checks[t.id] || {}).filter(k => S.checks[t.id][k]).map(k => (t.checklists[+k.split('-')[0]] || {}).title));
       MAINT_TASKS.filter(m => m.topic === t.id && (!m.group || ticked.has(m.group))).forEach(m => { S.maint[m.id] = { last: todayISO() }; });
       S.checks[t.id] = {}; save(); toast('Saved. Planner updated.'); render();
     };
@@ -341,7 +376,7 @@
       <p class="small muted">Tanker types show extra tanker-only topics (deck foam, inert gas, pump room).</p></div>
     <div class="card"><h2>Backup</h2><p class="small muted">All your data is stored only on this phone. Export a backup file regularly and keep it safe (e.g. email it to yourself when in port).</p>
       <div class="row"><button class="btn" id="bkExport">Export backup</button><label class="btn">Import backup<input type="file" id="bkImport" accept="application/json" hidden></label></div></div>
-    <div class="card"><h2>About</h2><p class="small">Third Officer's Guide v0.2 — works fully offline once installed.<br>Content is based on SOLAS, the LSA and FSS Codes, IMO circulars, STCW, ISPS, MPA Singapore and USCG (33 CFR) public sources. Always follow your ship's SMS, PMS, manufacturers' manuals and Liberian flag requirements.</p>
+    <div class="card"><h2>About</h2><p class="small">Third Officer's Guide v0.3 — works fully offline once installed.<br>Content is based on SOLAS, the LSA and FSS Codes, IMO circulars, STCW, ISPS, MPA Singapore and USCG (33 CFR) public sources. Always follow your ship's SMS, PMS, manufacturers' manuals and Liberian flag requirements.</p>
       <button class="btn danger" id="wipe">Erase all data on this phone</button></div>`;
   }
   function bindSettings() {
