@@ -6,7 +6,7 @@ window.SECTIONS = [
   { id: 'gmdss', title: 'GMDSS', icon: 'radio', color: '#8b5cf6', desc: 'Equipment, tests, coast stations, distress procedures' },
   { id: 'maintenance', title: 'Maintenance', icon: 'wrench', color: '#14b8a6', desc: 'Planner, due dates, expiry tracker', route: '#/maintenance' },
   { id: 'drills', title: 'Drills', icon: 'bell', color: '#eab308', desc: 'Requirements, scenarios, drill records' },
-  { id: 'paperwork', title: 'Paperwork', icon: 'file', color: '#64748b', desc: 'Company requirements (to be added)' },
+  { id: 'paperwork', title: 'Paperwork', icon: 'file', color: '#64748b', desc: 'Monthly admin, crew change, certificates, PMS jobs' },
   { id: 'bond', title: 'Bond & Beer', icon: 'bottle', color: '#a16207', desc: 'Bonded store, issues to crew, customs', route: '#/bond' },
   { id: 'logbook', title: 'Official Log Book', icon: 'book', color: '#0ea5e9', desc: 'What to enter, when, and sample wording' },
   { id: 'isps', title: 'ISPS & Security', icon: 'shield', color: '#22c55e', desc: 'SSP, security levels, DoS, records' },

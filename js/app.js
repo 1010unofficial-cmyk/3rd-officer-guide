@@ -46,6 +46,17 @@
   const tabs = { home: ['home', 'Home'], maintenance: ['wrench', 'Planner'], search: ['search', 'Search'], settings: ['gear', 'Settings'] };
   document.querySelectorAll('#tabbar a').forEach(a => { const [ic, label] = tabs[a.dataset.tab]; a.innerHTML = icon(ic) + `<span>${label}</span>`; });
 
+  // ---------- API for tools (js/tools.js) ----------
+  const A = {
+    get S() { return S; }, save, esc, uid, fmt, todayISO, icon: (n, c) => icon(n, c), toast: m => toast(m), render: () => render(),
+    print(html) { const pa = $('#printArea'); pa.innerHTML = html; document.body.classList.add('printing'); setTimeout(() => { window.print(); }, 50); },
+    showText(title, text) { $('#modalTitle').textContent = title; $('#modalText').value = text; $('#modal').hidden = false; }
+  };
+  window.addEventListener('afterprint', () => { document.body.classList.remove('printing'); $('#printArea').innerHTML = ''; });
+  $('#modalClose').onclick = () => { $('#modal').hidden = true; };
+  $('#modalCopy').onclick = () => { const t = $('#modalText'); t.select(); (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(() => toast('Copied'), () => { document.execCommand('copy'); toast('Copied'); }); };
+  const tool = t => t && t.custom && window.TOOLS && TOOLS[t.custom];
+
   // ---------- Maintenance status ----------
   function taskStatus(t) {
     const rec = S.maint[t.id];
@@ -95,7 +106,10 @@
       <a href="#/t/nav-takeover" class="qa">${icon('compass')}<span>Take over watch</span></a>
       <a href="#/t/nav-handover" class="qa">${icon('send')}<span>Hand over watch</span></a>
       <a href="#/bond?tab=issue" class="qa">${icon('bottle')}<span>Issue beer</span></a>
-      <a href="#/t/drill-abandon" class="qa">${icon('bell')}<span>Run a drill</span></a>
+      <a href="#/t/olb-generator" class="qa">${icon('book')}<span>Log entry</span></a>
+      <a href="#/t/drill-report" class="qa">${icon('bell')}<span>Drill report</span></a>
+      <a href="#/t/port-generator" class="qa">${icon('anchor')}<span>Crew list</span></a>
+      <a href="#/t/paper-monthly" class="qa">${icon('file')}<span>Month admin</span></a>
     </section>
     <h2 class="sect-title">Sections</h2>
     <section class="grid">
@@ -154,6 +168,7 @@
     if (t.psc) html += `<div class="callout warn"><b>Common PSC deficiencies</b><ul>${t.psc.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>`;
     if (t.custom === 'notes') html += customNotes();
     if (t.custom === 'coastStations') html += customCoast();
+    if (tool(t)) html += tool(t).view(A, t);
     html += `</article>`;
     return html;
   }
@@ -174,6 +189,7 @@
     };
     if ($('#clReset')) $('#clReset').onclick = () => { S.checks[t.id] = {}; save(); render(); };
     bindNotes(); bindCoast();
+    if (tool(t)) tool(t).bind(A, t);
   }
 
   // Notes
@@ -228,7 +244,7 @@
     }
     return html;
   }
-  const intervalLabel = d => d === 1 ? 'day' : d === 7 ? 'week' : d === 30 ? 'month' : d === 61 ? '2 months' : d === 91 ? '3 months' : d + ' days';
+  const intervalLabel = d => d === 1 ? 'day' : d === 7 ? 'week' : d === 30 ? 'month' : d === 61 ? '2 months' : d === 91 ? '3 months' : d === 182 ? '6 months' : d + ' days';
   function bindMaint() {
     document.querySelectorAll('[data-done]').forEach(b => b.onclick = () => { S.maint[b.dataset.done] = { last: todayISO() }; save(); toast('Recorded as done today'); render(); });
     document.querySelectorAll('[data-date]').forEach(i => i.onchange = () => { if (i.value) { S.maint[i.dataset.date] = { last: i.value }; save(); render(); } });
@@ -303,7 +319,7 @@
       }).filter(x => x.score).sort((a, b) => b.score - a.score);
       html += `<p class="small muted">${hits.length} result${hits.length === 1 ? '' : 's'}</p><ul class="list topics">${hits.map(x => `<li><a href="#/t/${x.t.id}"><span class="grow"><b>${esc(x.t.title)}</b><br><span class="muted small">${esc(section(x.t.section).title)} · ${esc(x.t.summary || '')}</span></span>${icon('chevron', 'dim')}</a></li>`).join('')}</ul>`;
     } else {
-      html += `<div class="suggest">${['Lifeboat', 'Liferaft', 'Immersion suit', 'Fire pump', 'SCBA', 'EPIRB', 'False alert', 'NAVTEX', 'Drill', 'FAL', 'Singapore', 'eNOA'].map(w => `<a class="chip plain" href="#/search?q=${encodeURIComponent(w)}">${w}</a>`).join('')}</div>`;
+      html += `<div class="suggest">${['Lifeboat', 'Liferaft', 'Immersion suit', 'SCBA', 'EPIRB', 'DSC distress', 'NAVTEX', 'Log book', 'Drill report', 'FAL', 'Crew change', 'Allotment', 'Piracy', 'Singapore', 'eNOA'].map(w => `<a class="chip plain" href="#/search?q=${encodeURIComponent(w)}">${w}</a>`).join('')}</div>`;
     }
     return html;
   }
@@ -325,7 +341,7 @@
       <p class="small muted">Tanker types show extra tanker-only topics (deck foam, inert gas, pump room).</p></div>
     <div class="card"><h2>Backup</h2><p class="small muted">All your data is stored only on this phone. Export a backup file regularly and keep it safe (e.g. email it to yourself when in port).</p>
       <div class="row"><button class="btn" id="bkExport">Export backup</button><label class="btn">Import backup<input type="file" id="bkImport" accept="application/json" hidden></label></div></div>
-    <div class="card"><h2>About</h2><p class="small">Third Officer's Guide v0.1 — works fully offline once installed.<br>Content is based on SOLAS, the LSA and FSS Codes, IMO circulars, STCW, ISPS, MPA Singapore and USCG (33 CFR) public sources. Always follow your ship's SMS, PMS, manufacturers' manuals and Liberian flag requirements.</p>
+    <div class="card"><h2>About</h2><p class="small">Third Officer's Guide v0.2 — works fully offline once installed.<br>Content is based on SOLAS, the LSA and FSS Codes, IMO circulars, STCW, ISPS, MPA Singapore and USCG (33 CFR) public sources. Always follow your ship's SMS, PMS, manufacturers' manuals and Liberian flag requirements.</p>
       <button class="btn danger" id="wipe">Erase all data on this phone</button></div>`;
   }
   function bindSettings() {

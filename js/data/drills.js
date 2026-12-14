@@ -7,7 +7,7 @@ addTopics('drills', [
   <tr><td><b>Abandon ship</b></td><td>Every crew member at least once a month. Within 24 h of leaving port if > 25% of the crew have not taken part in a drill on that ship the previous month</td></tr>
   <tr><td><b>Fire</b></td><td>Same as abandon ship (monthly, and within 24 h rule)</td></tr>
   <tr><td><b>Lifeboat launch</b></td><td>Each lifeboat launched with crew and manoeuvred in water at least every <b>3 months</b></td></tr>
-  <tr><td><b>Free-fall lifeboat</b></td><td>Free-fall launched with crew at least every <b>6 months</b> (can be 12 months if simulated launching is done every 6 months)</td></tr>
+  <tr><td><b>Free-fall lifeboat</b></td><td>Every <b>3 months</b>: crew board, strap in and run the launch sequence up to (not including) release; then either free-fall launch with only the operating crew, or lower by the secondary means, and manoeuvre in the water. Every <b>6 months</b> at least: a free-fall launch with operating crew only, or a simulated launch (MSC.1/Circ.1206/Rev.1). SOLAS III/19.3.3.4</td></tr>
   <tr><td><b>Rescue boat</b></td><td>Launched and manoeuvred monthly where practicable; at least every <b>3 months</b></td></tr>
   <tr><td><b>Enclosed space entry and rescue</b></td><td>At least every <b>2 months</b></td></tr>
   <tr><td><b>Davit-launched liferaft</b></td><td>On-board training at intervals not exceeding <b>4 months</b></td></tr>

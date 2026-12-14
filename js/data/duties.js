@@ -1,24 +1,4 @@
 // Paperwork, Official Log Book, ISPS, Port Papers, E-Notifications, Survival Guide, Bond info.
-addTopics('paperwork', [
-{ id: 'paper-placeholder', title: 'Company paperwork (coming soon)', summary: 'This section will be filled in with your company references.',
-  body: `<div class="callout">You said you would send your company's paperwork references and requirements. Once you do, this section will contain them: forms, due dates, who receives what, and checklists.</div>
-  <p>Meanwhile, use <b>My Notes</b> (in the Survival Guide) to jot down what your company asks for.</p>` }
-]);
-
-addTopics('logbook', [
-{ id: 'olb-overview', title: 'Official log book: what and when', summary: 'Liberian flag — entries commonly required.',
-  refs: ['Liberian Maritime Regulations and Marine Notices', 'Instructions printed in the Liberian Official Log Book', 'SOLAS III/19.5 (drill records)'],
-  body: `<div class="callout warn">The <b>printed instructions inside your ship's Liberian Official Log Book</b> are the final word. Read them on your first day and note anything not covered here.</div>
-  <p>The Master is legally responsible for the official log book; on many ships the 3/O writes the entries for the Master to sign. Write in ink, never tear out pages, correct mistakes with a single line and initials.</p>`,
-  checklists: [{ title: 'Typical entries', items: ['!Drills: abandon ship, fire, enclosed space, with date, time, details (SOLAS III/19.5)', '!LSA / FFA inspections and tests, lifeboat engine runs', 'Crew sign-on and sign-off', 'Births, deaths, illness and injuries on board', 'Disciplinary actions (with the crew member\'s reply)', 'Steering gear tests and emergency steering drills', 'Load line / draft and freeboard on departure', 'Closing of watertight doors and openings before sailing', 'Collisions, groundings, casualties, and any other serious incidents', 'Training given on board'] }]
-},
-{ id: 'olb-samples', title: 'Sample entries', summary: 'Wording you can adapt.',
-  body: `<h3>Fire and abandon ship drill</h3><p class="mono">14 Dec 2026, 1000–1100 LT. Position 01°12'N 103°45'E. Fire drill held: scenario fire in galley. Fire party mustered in 4 min. Fire pump No. 1 started, 2 jets of water. SCBA used by 2 persons. Followed by abandon ship drill: all crew mustered in lifejackets, No. 1 lifeboat lowered to embarkation deck and engine run 5 min. Emergency lighting tested. All crew attended except [name, reason].</p>
-  <h3>Weekly LSA check</h3><p class="mono">Weekly inspection of LSA carried out. Lifeboat engines Nos. 1 and 2 run ahead and astern 3 min each. General alarm tested. All found satisfactory.</p>
-  <h3>Crew sign-on</h3><p class="mono">[Name], [rank], [nationality], [CDC/seaman book no.], signed on at [port] on [date].</p>
-  <h3>Injury</h3><p class="mono">At [time], [name, rank] injured [part of body] while [activity] at [location]. First aid given by [name]. [Treatment / medical advice / landed]. Master informed at [time].</p>` }
-]);
-
 addTopics('isps', [
 { id: 'isps-overview', title: 'SSP and the ISPS file', summary: 'What the 3/O typically keeps (as assistant to the SSO).',
   refs: ['SOLAS Chapter XI-2', 'ISPS Code Part A / Part B', 'Company Ship Security Plan (SSP)'],
