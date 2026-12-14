@@ -8,6 +8,11 @@ on:
 permissions:
   contents: write
 
+# One build at a time, so two pushes never race on the release.
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
 jobs:
   apk:
     runs-on: ubuntu-latest
