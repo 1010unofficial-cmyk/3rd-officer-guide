@@ -340,3 +340,4 @@ mark { background: color-mix(in srgb, var(--gold) 40%, transparent); color: inhe
 @keyframes spIn { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { #splash .sp-in { animation: none; } #splash { transition: none; } }
 @media print { #splash { display: none !important; } }
+[data-theme="night"] .hs i { background: currentColor !important; }
