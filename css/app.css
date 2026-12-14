@@ -98,6 +98,9 @@ main { max-width: 780px; margin: 0 auto; padding: 1rem .95rem 1.5rem; outline: n
 .hero a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 .hero > * { position: relative; z-index: 1; }
 .hero-greet { font-size: .82rem; font-weight: 700; color: rgba(255,255,255,.85); letter-spacing: .02em; }
+.hello { font-size: 1.55rem; font-weight: 800; letter-spacing: -.01em; line-height: 1.12; text-transform: uppercase; text-shadow: 0 2px 14px rgba(0,0,0,.25); overflow-wrap: anywhere; }
+.hello2 { font-size: 1.02rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #fff7c2; margin: .15rem 0 .35rem; }
+.hero .hero-ship { font-size: .98rem; opacity: .95; }
 .hero-ship { font-size: 1.25rem; font-weight: 800; margin: .1rem 0 .1rem; letter-spacing: -.02em; line-height: 1.25; }
 .hero-sub { font-size: .8rem; color: rgba(255,255,255,.8); }
 .ring { --p: 0; width: 84px; height: 84px; flex: none; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(#fff calc(var(--p) * 1%), rgba(255,255,255,.18) 0); position: relative; }
@@ -322,3 +325,18 @@ mark { background: color-mix(in srgb, var(--gold) 40%, transparent); color: inhe
   #printArea table.pt th, #printArea table.pt td { border: 1px solid #000; padding: 3px 5px; text-align: left; font-size: 9.5pt; vertical-align: top; background: #fff !important; color: #000; text-transform: none; letter-spacing: 0; }
   #printArea pre { white-space: pre-wrap; font: 10pt Arial, sans-serif; border: 1px solid #000; padding: 6px; }
 }
+
+/* Launch splash: "Hello <name>, good morning" */
+#splash { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: radial-gradient(circle at 30% 20%, #3b2a8f, #0b1230 55%, #070c18); color: #fff; text-align: center; transition: opacity .45s ease, visibility .45s; cursor: pointer; }
+#splash.out { opacity: 0; visibility: hidden; }
+#splash .sp-in { padding: 2rem; animation: spIn .7s cubic-bezier(.2,.8,.2,1) both; }
+#splash img { border-radius: 24px; box-shadow: 0 16px 48px rgba(109,125,255,.45); margin-bottom: 1.2rem; }
+#splash .sp-hello { font-size: 2.1rem; font-weight: 800; text-transform: uppercase; line-height: 1.1; background: linear-gradient(135deg,#8fa0ff,#d49bff 50%,#ff8fc4); -webkit-background-clip: text; background-clip: text; color: transparent; overflow-wrap: anywhere; }
+#splash .sp-greet { font-size: 1.3rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; margin-top: .35rem; color: #fff7c2; }
+#splash .sp-sub { margin-top: 1.1rem; font-size: .85rem; color: rgba(255,255,255,.65); }
+[data-theme="night"] #splash { background: #000; }
+[data-theme="night"] #splash .sp-hello, [data-theme="night"] #splash .sp-greet, [data-theme="night"] .hello2 { color: #ff5a4a; background: none; -webkit-text-fill-color: currentColor; }
+[data-theme="night"] #splash img { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(4) brightness(.6); box-shadow: none; }
+@keyframes spIn { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #splash .sp-in { animation: none; } #splash { transition: none; } }
+@media print { #splash { display: none !important; } }

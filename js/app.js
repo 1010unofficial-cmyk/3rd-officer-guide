@@ -12,9 +12,15 @@
   const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / DAY);
   const fmt = iso => iso ? parse(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 
+  // ---------- Android app bridge (present only inside the APK) ----------
+  const NATIVE = window.TOGAndroid || null;
+  window.togCopy = text => NATIVE ? (NATIVE.copy(text), Promise.resolve()) : navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject();
+  if (NATIVE) { window.print = () => NATIVE.print(); document.documentElement.classList.add('in-app'); }
+
   // ---------- State ----------
   const defaults = () => ({
     ship: { name: '', imo: '', callsign: '', mmsi: '', flag: 'Liberia', type: 'bulk', areas: 'A1+A2+A3' },
+    user: { name: 'Kartik' },
     theme: 'dark', checks: {}, history: {}, maint: {}, expiry: [], notes: [], coast: [],
     bond: { items: [
       { id: 'beer', name: 'Beer (can 330 ml)', unit: 'can', stock: 0, price: 0 },
@@ -25,7 +31,12 @@
   let S;
   try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = defaults(); }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save: phone storage is full'); } };
+  if (!S.user || typeof S.user !== 'object') { S.user = { name: 'Kartik' }; save(); }
   if (!S.ui3) { if (S.theme === 'light') S.theme = 'dark'; S.ui3 = true; save(); }
+
+  const userName = () => ((S.user && S.user.name) || '').trim() || 'Third Officer';
+  const greeting = (d = new Date()) => { const h = d.getHours();
+    return h < 4 ? { text: 'Good night', emoji: '🌙' } : h < 12 ? { text: 'Good morning', emoji: '🌅' } : h < 17 ? { text: 'Good afternoon', emoji: '☀️' } : h < 21 ? { text: 'Good evening', emoji: '🌇' } : { text: 'Good night', emoji: '🌙' }; };
 
   // ---------- UI helpers ----------
   const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200); };
@@ -35,12 +46,14 @@
   const topicsOf = sid => TOPICS.filter(t => t.section === sid && (!t.tanker || isTanker()));
 
   function applyTheme() {
-    document.documentElement.dataset.theme = S.theme;
     if (!['light', 'dark', 'night'].includes(S.theme)) S.theme = 'dark';
+    document.documentElement.dataset.theme = S.theme;
     const next = { dark: 'eye', night: 'sun', light: 'moon' }[S.theme];
     $('#themeBtn').innerHTML = icon(next);
     $('#themeBtn').title = $('#themeBtn').ariaLabel = { dark: 'Switch to night (red) mode', night: 'Switch to light mode', light: 'Switch to dark mode' }[S.theme];
-    const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = { dark: '#070c18', night: '#000000', light: '#f2f4fb' }[S.theme];
+    const bar = { dark: '#070c18', night: '#000000', light: '#f2f4fb' }[S.theme];
+    const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = bar;
+    if (NATIVE) try { NATIVE.setBars(bar, S.theme === 'light'); } catch (e) {}
   }
   $('#themeBtn').onclick = () => { S.theme = { dark: 'night', night: 'light', light: 'dark' }[S.theme] || 'dark'; save(); applyTheme(); toast({ light: 'Light mode', dark: 'Dark mode', night: 'Night mode (bridge)' }[S.theme]); };
   $('#backBtn').innerHTML = icon('back');
@@ -57,7 +70,7 @@
   };
   window.addEventListener('afterprint', () => { document.body.classList.remove('printing'); $('#printArea').innerHTML = ''; });
   $('#modalClose').onclick = () => { $('#modal').hidden = true; };
-  $('#modalCopy').onclick = () => { const t = $('#modalText'); t.select(); (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(() => toast('Copied'), () => { document.execCommand('copy'); toast('Copied'); }); };
+  $('#modalCopy').onclick = () => { const t = $('#modalText'); t.select(); togCopy(t.value).then(() => toast('Copied'), () => { document.execCommand('copy'); toast('Copied'); }); };
   const tool = t => t && t.custom && window.TOOLS && TOOLS[t.custom];
 
   // ---------- Maintenance status ----------
@@ -95,16 +108,15 @@
     const pct = recorded ? Math.round(cnt.ok / recorded * 100) : 0;
     const exp = S.expiry.map(e => ({ e, st: expiryStatus(e) })).filter(x => x.st.state !== 'ok').sort((a, b) => a.st.days - b.st.days);
     const nm = (S.ship.name || '').trim();
-    const ship = nm ? esc(/^(m\.?\s?[vt]|s\.?s|m\.?y)\b/i.test(nm) ? nm : (isTanker() ? 'MT ' : 'MV ') + nm) : `Welcome aboard`;
+    const ship = nm ? esc(/^(m\.?\s?[vt]|s\.?s|m\.?y)\b/i.test(nm) ? nm : (isTanker() ? 'MT ' : 'MV ') + nm) : '';
     const subBits = [S.ship.flag ? esc(S.ship.flag) + ' flag' : '', S.ship.type ? esc(shipTypeLabel(S.ship.type)) : ''].filter(Boolean);
     const sub = nm ? (subBits.join(' · ') || `<a href="#/settings">Add flag and ship type →</a>`) : `<a href="#/settings">Set up your ship profile →</a>`;
-    const hr = new Date().getHours();
-    const greet = hr < 5 ? 'Good night' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+    const g = greeting();
     const qa = (href, ic, label, c, c2) => `<a href="${href}" class="qa" style="--c:${c};--c2:${c2}"><span class="qa-ico">${icon(ic)}</span><span>${label}</span></a>`;
     return `
     <section class="hero">
       <div class="hero-row">
-        <div class="hero-text"><div class="hero-greet">${greet}, Third Officer ⚓</div><div class="hero-ship">${ship}</div><div class="hero-sub">${sub}</div>
+        <div class="hero-text"><div class="hello">Hello ${esc(userName())},</div><div class="hello2">${g.text} <span aria-hidden="true">${g.emoji}</span></div>${ship ? `<div class="hero-ship">${ship}</div>` : ''}<div class="hero-sub">${sub}</div>
         <div class="hero-sub">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div></div>
         <div class="ring" style="--p:${pct}" role="img" aria-label="${recorded ? pct + '% of recorded routines up to date' : 'No routines recorded yet'}"><b>${recorded ? pct + '%' : '—'}<small>${recorded ? 'UP TO DATE' : 'NO RECORDS'}</small></b></div>
       </div>
@@ -369,7 +381,8 @@
   function viewSettings() {
     setHeader('Settings', true); setTab('settings');
     const sh = S.ship;
-    return `<div class="card"><h2>${icon('ship')} Ship profile</h2><div class="form">
+    return `<div class="card"><h2>${icon('user')} Your name</h2><div class="form grid2"><input id="usName" value="${esc((S.user && S.user.name) || '')}" placeholder="e.g. Kartik" maxlength="30" aria-label="Your name"><button class="btn primary" id="usSave">${icon('check')} Save</button></div><p class="small muted">Shown on the home screen: “Hello ${esc(userName())}, ${greeting().text.toLowerCase()}”.</p></div>
+    <div class="card"><h2>${icon('ship')} Ship profile</h2><div class="form">
       <label>Ship name<input id="shName" value="${esc(sh.name)}" placeholder="e.g. OCEAN STAR"></label>
       <div class="grid2"><label>IMO no.<input id="shImo" value="${esc(sh.imo)}" inputmode="numeric"></label><label>Call sign<input id="shCs" value="${esc(sh.callsign)}"></label></div>
       <div class="grid2"><label>MMSI<input id="shMmsi" value="${esc(sh.mmsi)}" inputmode="numeric"></label><label>Flag<input id="shFlag" value="${esc(sh.flag)}"></label></div>
@@ -379,13 +392,14 @@
       <p class="small muted">Tanker types show extra tanker-only topics (deck foam, inert gas, pump room).</p></div>
     <div class="card"><h2>Backup</h2><p class="small muted">All your data is stored only on this phone. Export a backup file regularly and keep it safe (e.g. email it to yourself when in port).</p>
       <div class="row"><button class="btn" id="bkExport">Export backup</button><label class="btn">Import backup<input type="file" id="bkImport" accept="application/json" hidden></label></div></div>
-    <div class="card"><h2>About</h2><p class="small">Third Officer's Guide v0.3 — works fully offline once installed.<br>Content is based on SOLAS, the LSA and FSS Codes, IMO circulars, STCW, ISPS, MPA Singapore and USCG (33 CFR) public sources. Always follow your ship's SMS, PMS, manufacturers' manuals and Liberian flag requirements.</p>
+    <div class="card"><h2>About</h2><p class="small">Third Officer's Guide v0.4 — works fully offline once installed.<br>Content is based on SOLAS, the LSA and FSS Codes, IMO circulars, STCW, ISPS, MPA Singapore and USCG (33 CFR) public sources. Always follow your ship's SMS, PMS, manufacturers' manuals and Liberian flag requirements.</p>
       <button class="btn danger" id="wipe">Erase all data on this phone</button></div>`;
   }
   function bindSettings() {
     if (!$('#shSave')) return;
+    $('#usSave').onclick = () => { S.user = { name: $('#usName').value.trim().slice(0, 30) }; save(); toast(`Hello ${userName()}! Name saved`); render(); };
     $('#shSave').onclick = () => { Object.assign(S.ship, { name: $('#shName').value.trim(), imo: $('#shImo').value.trim(), callsign: $('#shCs').value.trim(), mmsi: $('#shMmsi').value.trim(), flag: $('#shFlag').value.trim(), type: $('#shType').value, areas: $('#shAreas').value.trim() }); save(); toast('Ship profile saved'); };
-    $('#bkExport').onclick = () => { const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `third-officer-backup-${todayISO()}.json`; a.click(); };
+    $('#bkExport').onclick = () => { if (NATIVE) { NATIVE.saveFile(`third-officer-backup-${todayISO()}.json`, 'application/json', JSON.stringify(S, null, 1)); return; } const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `third-officer-backup-${todayISO()}.json`; a.click(); };
     $('#bkImport').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(txt => { try { const d = JSON.parse(txt); if (!d || typeof d !== 'object' || Array.isArray(d) || !('checks' in d || 'bond' in d || 'maint' in d)) throw new Error('bad'); if (!confirm('Replace all data on this phone with the backup?')) return; S = Object.assign(defaults(), d); save(); applyTheme(); toast('Backup restored'); render(); } catch (err) { alert('This file is not a valid backup.'); } }); };
     $('#wipe').onclick = () => { if (confirm('Erase ALL data (ticks, records, bond, notes)? This cannot be undone.')) { localStorage.removeItem(KEY); S = defaults(); applyTheme(); render(); } };
   }
@@ -408,8 +422,17 @@
   }
   let lastHash = '';
   window.addEventListener('hashchange', () => { render(); if (location.hash.split('?')[0] !== lastHash) window.scrollTo(0, 0); lastHash = location.hash.split('?')[0]; });
-  applyTheme(); render();
+  applyTheme(); render(); splash();
+  function splash() {
+    if (sessionStorage.getItem('tog.splash') || /[?&]nosplash/.test(location.search)) return;
+    sessionStorage.setItem('tog.splash', '1');
+    const g = greeting(); const el = document.createElement('div'); el.id = 'splash'; el.setAttribute('role', 'status');
+    el.innerHTML = `<div class="sp-in"><img src="icons/icon.svg" alt="" width="96" height="96"><div class="sp-hello">Hello ${esc(userName())},</div><div class="sp-greet">${g.text} <span aria-hidden="true">${g.emoji}</span></div><div class="sp-sub">Third Officer's Guide · ready offline</div></div>`;
+    document.body.appendChild(el);
+    const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 450); };
+    el.onclick = close; setTimeout(close, 1900);
+  }
 
   // Offline support
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (!NATIVE && 'serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

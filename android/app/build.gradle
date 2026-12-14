@@ -1,0 +1,51 @@
+plugins { id 'com.android.application' }
+
+// The app is the same offline web app as the repository root: copy it into the APK assets.
+def webRoot = rootProject.projectDir.parentFile
+def wwwOut = layout.buildDirectory.dir('generated/www')
+tasks.register('copyWebApp', Sync) {
+    from(webRoot) {
+        include 'index.html', 'manifest.webmanifest', 'css/**', 'js/**', 'fonts/**', 'icons/**'
+    }
+    into wwwOut.map { it.dir('www') }
+}
+
+def ks = System.getenv('TOG_KEYSTORE') // path to the release keystore (set in CI)
+
+android {
+    namespace 'com.thirdofficer.guide'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.thirdofficer.guide'
+        minSdk 24
+        targetSdk 34
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger())
+        versionName '0.4'
+    }
+    signingConfigs {
+        release {
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('TOG_KS_PASS')
+                keyAlias System.getenv('TOG_KEY_ALIAS') ?: 'tog'
+                keyPassword System.getenv('TOG_KS_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    sourceSets { main { assets.srcDirs += wwwOut } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+tasks.named('preBuild') { dependsOn 'copyWebApp' }
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+}

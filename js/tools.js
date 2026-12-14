@@ -107,7 +107,7 @@
       const update = () => { const v = {}, o = {}; tp.f.forEach(([k]) => { v[k] = val('lg_' + k); o[k] = v[k] || '____'; }); memo[tp.id] = v; document.getElementById('lgOut').value = tp.t(o); };
       document.querySelectorAll('.lg-fields [data-k]').forEach(el => { el.oninput = update; el.onchange = update; });
       sel.onchange = () => { memo._sel = sel.value; A.render(); };
-      document.getElementById('lgCopy').onclick = () => { const o = document.getElementById('lgOut'); o.select(); (navigator.clipboard ? navigator.clipboard.writeText(o.value) : Promise.reject()).then(() => A.toast('Copied'), () => { document.execCommand('copy'); A.toast('Copied'); }); };
+      document.getElementById('lgCopy').onclick = () => { const o = document.getElementById('lgOut'); o.select(); togCopy(o.value).then(() => A.toast('Copied'), () => { document.execCommand('copy'); A.toast('Copied'); }); };
       document.getElementById('lgCaps').onclick = () => { const o = document.getElementById('lgOut'); o.value = o.value.toUpperCase(); };
       document.getElementById('lgReset').onclick = () => { delete memo[tp.id]; A.render(); };
       update();

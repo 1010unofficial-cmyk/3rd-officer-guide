@@ -1,5 +1,5 @@
 // Service worker: caches every file so the app works with no internet.
-const CACHE = 'tog-v0.3.0';
+const CACHE = 'tog-v0.4.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/icons.js', './js/app.js',
