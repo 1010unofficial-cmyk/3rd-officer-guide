@@ -94,8 +94,10 @@
     const recorded = all.length - cnt.none;
     const pct = recorded ? Math.round(cnt.ok / recorded * 100) : 0;
     const exp = S.expiry.map(e => ({ e, st: expiryStatus(e) })).filter(x => x.st.state !== 'ok').sort((a, b) => a.st.days - b.st.days);
-    const ship = S.ship.name ? `MV ${esc(S.ship.name)}` : `Welcome aboard`;
-    const sub = S.ship.name ? `${esc(S.ship.flag)} flag · ${esc(shipTypeLabel(S.ship.type))}` : `<a href="#/settings">Set up your ship profile →</a>`;
+    const nm = (S.ship.name || '').trim();
+    const ship = nm ? esc(/^(m\.?\s?[vt]|s\.?s|m\.?y)\b/i.test(nm) ? nm : (isTanker() ? 'MT ' : 'MV ') + nm) : `Welcome aboard`;
+    const subBits = [S.ship.flag ? esc(S.ship.flag) + ' flag' : '', S.ship.type ? esc(shipTypeLabel(S.ship.type)) : ''].filter(Boolean);
+    const sub = nm ? (subBits.join(' · ') || `<a href="#/settings">Add flag and ship type →</a>`) : `<a href="#/settings">Set up your ship profile →</a>`;
     const hr = new Date().getHours();
     const greet = hr < 5 ? 'Good night' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
     const qa = (href, ic, label, c, c2) => `<a href="${href}" class="qa" style="--c:${c};--c2:${c2}"><span class="qa-ico">${icon(ic)}</span><span>${label}</span></a>`;
@@ -104,7 +106,7 @@
       <div class="hero-row">
         <div class="hero-text"><div class="hero-greet">${greet}, Third Officer ⚓</div><div class="hero-ship">${ship}</div><div class="hero-sub">${sub}</div>
         <div class="hero-sub">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div></div>
-        <div class="ring" style="--p:${pct}" role="img" aria-label="${pct}% of recorded routines up to date"><b>${recorded ? pct + '%' : '—'}<small>UP TO DATE</small></b></div>
+        <div class="ring" style="--p:${pct}" role="img" aria-label="${recorded ? pct + '% of recorded routines up to date' : 'No routines recorded yet'}"><b>${recorded ? pct + '%' : '—'}<small>${recorded ? 'UP TO DATE' : 'NO RECORDS'}</small></b></div>
       </div>
       <div class="hero-stats">
         <a class="hs" href="#/maintenance"><i style="background:#ff6b81"></i>${cnt.over} overdue</a>
@@ -297,10 +299,10 @@
     if (tab === 'issue') {
       const todays = B.issues.filter(x => x.date === todayISO());
       html += `<div class="card"><div class="card-head"><h2>Quick issue</h2><span class="small muted">Today: ${todays.reduce((n, x) => n + x.qty, 0)} items</span></div>
-      ${B.crew.length ? `<div class="issue-form"><select id="isCrew">${B.crew.map(c => `<option value="${c.id}">${esc(c.rank)} — ${esc(c.name)}</option>`).join('')}</select>
+      ${B.crew.length && B.items.length ? `<div class="issue-form"><select id="isCrew">${B.crew.map(c => `<option value="${c.id}">${esc(c.rank)} — ${esc(c.name)}</option>`).join('')}</select>
       <select id="isItem">${B.items.map(i => `<option value="${i.id}">${esc(i.name)} (stock ${i.stock})</option>`).join('')}</select>
       <input id="isQty" type="number" min="1" value="1" inputmode="numeric"><button class="btn primary" id="isGo">${icon('check')} Issue</button></div>
-      <p class="small muted">Company beer limit set to ${B.beerLimit} per person per day. Change it under Stock.</p>` : `<p>Add crew first in the <a href="#/bond?tab=crew">Crew</a> tab.</p>`}</div>
+      <p class="small muted">Company beer limit set to ${B.beerLimit} per person per day. Change it under Stock.</p>` : `<p>${B.crew.length ? 'Add a stock item first in the <a href="#/bond?tab=stock">Stock</a> tab.' : 'Add crew first in the <a href="#/bond?tab=crew">Crew</a> tab.'}</p>`}</div>
       <h2 class="sect-title">Today's issues</h2><ul class="list compact">${todays.slice().reverse().map(x => `<li><span>${esc(crewName(x.crew))} — ${x.qty} × ${esc(itemName(x.item))}</span><button class="link danger" data-undo="${x.id}">Undo</button></li>`).join('') || '<li class="muted small">None yet today.</li>'}</ul>
       <a class="card link-card" href="#/t/bond-rules">${icon('book')} Bond store and alcohol rules (STCW limits, customs)</a>`;
     } else if (tab === 'stock') {
@@ -325,6 +327,7 @@
     if ($('#isGo')) $('#isGo').onclick = () => {
       const crew = $('#isCrew').value, item = $('#isItem').value, qty = Math.max(1, parseInt($('#isQty').value, 10) || 1);
       const it = B.items.find(i => i.id === item);
+      if (!it) return toast('Add a stock item first (Stock tab)');
       if (item === 'beer') { const today = B.issues.filter(x => x.crew === crew && x.item === 'beer' && x.date === todayISO()).reduce((n, x) => n + x.qty, 0);
         if (today + qty > B.beerLimit && !confirm(`This exceeds the beer limit (${B.beerLimit}/day). Issue anyway?`)) return; }
       if (it.stock < qty && !confirm('Stock would go below zero. Issue anyway?')) return;
@@ -383,7 +386,7 @@
     if (!$('#shSave')) return;
     $('#shSave').onclick = () => { Object.assign(S.ship, { name: $('#shName').value.trim(), imo: $('#shImo').value.trim(), callsign: $('#shCs').value.trim(), mmsi: $('#shMmsi').value.trim(), flag: $('#shFlag').value.trim(), type: $('#shType').value, areas: $('#shAreas').value.trim() }); save(); toast('Ship profile saved'); };
     $('#bkExport').onclick = () => { const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `third-officer-backup-${todayISO()}.json`; a.click(); };
-    $('#bkImport').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(txt => { try { const d = JSON.parse(txt); if (!confirm('Replace all data on this phone with the backup?')) return; S = Object.assign(defaults(), d); save(); applyTheme(); toast('Backup restored'); render(); } catch (err) { alert('This file is not a valid backup.'); } }); };
+    $('#bkImport').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(txt => { try { const d = JSON.parse(txt); if (!d || typeof d !== 'object' || Array.isArray(d) || !('checks' in d || 'bond' in d || 'maint' in d)) throw new Error('bad'); if (!confirm('Replace all data on this phone with the backup?')) return; S = Object.assign(defaults(), d); save(); applyTheme(); toast('Backup restored'); render(); } catch (err) { alert('This file is not a valid backup.'); } }); };
     $('#wipe').onclick = () => { if (confirm('Erase ALL data (ticks, records, bond, notes)? This cannot be undone.')) { localStorage.removeItem(KEY); S = defaults(); applyTheme(); render(); } };
   }
 
